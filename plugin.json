@@ -1,0 +1,33 @@
+{
+  "manifest": 1,
+  "id": "example.hello",
+  "version": "0.1.0",
+  "name": {"ja": "あいさつ（雛形）", "en": "Hello (template)"},
+  "description": {"ja": "雛形のジョブです。名前を受け取り、あいさつの文を成果物に書きます。", "en": "A template job. Takes a name and writes a greeting as its artifact."},
+  "author": "your-name",
+  "license": "MIT",
+  "min_autona": "2.4.0",
+  "protocol": [1],
+  "platforms": ["windows-x64"],
+  "entry": ["bin/hello.exe"],
+  "update": {"github": "you/your-repo"},
+  "permissions": {
+    "network": [],
+    "files": "inputs",
+    "spawn": false,
+    "autona_api": "none",
+    "note": {"ja": "ネットワークにもファイルにも触りません。成果物の文を書くだけです。", "en": "Touches neither the network nor your files. It only writes the greeting artifact."}
+  },
+  "jobs": [
+    {
+      "id": "hello",
+      "title": {"ja": "あいさつする", "en": "Say hello"},
+      "lane": "light",
+      "timeout_seconds": 30,
+      "memory_mb": 128,
+      "params": [
+        {"key": "name", "type": "text", "label": {"ja": "名前", "en": "Name"}, "default": "world", "max_length": 80}
+      ]
+    }
+  ]
+}
