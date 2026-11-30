@@ -10,6 +10,7 @@
   "protocol": [1],
   "platforms": ["windows-x64"],
   "entry": ["bin/hello.exe"],
+  "update": {"github": "you/your-repo"},
   "permissions": {
     "network": [],
     "files": "inputs",

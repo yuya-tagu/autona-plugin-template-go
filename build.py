@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 taguyan
 """Build the plugin's exe and the files a release holds.
 
     python build.py --dev              # only bin/<EXE_NAME>.exe (run it again after every change)
@@ -21,6 +23,7 @@ everything else reads plugin.json.
 """
 
 import argparse
+import glob
 import hashlib
 import json
 import os
@@ -35,6 +38,11 @@ OPTIONAL_FILES = ("icon.png",)
 REQUIRED_FILES = ("plugin.json", "LICENSE")
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+
+
+def skipped(name):
+    """What a release never holds (the SDK's check skips the same): dot names, caches."""
+    return name.startswith(".") or name == "__pycache__"
 
 
 def read_manifest(root=ROOT):
@@ -62,7 +70,8 @@ def stage(root=ROOT):
     for name in OPTIONAL_FILES:
         if os.path.isfile(os.path.join(root, name)):
             shutil.copy2(os.path.join(root, name), os.path.join(target, name))
-    shutil.copytree(os.path.join(root, "bin"), os.path.join(target, "bin"))
+    shutil.copytree(os.path.join(root, "bin"), os.path.join(target, "bin"),
+                    ignore=lambda _folder, names: [n for n in names if skipped(n)])
     print(f"staged {target}")
     return target
 
@@ -76,8 +85,9 @@ def make_zip(staged, manifest, out_dir):
     path = os.path.join(out_dir, zip_name(manifest))
     top = manifest["id"]
     names = []
-    for folder, _, files in os.walk(staged):
-        for name in files:
+    for folder, dirs, files in os.walk(staged):
+        dirs[:] = [d for d in dirs if not skipped(d)]
+        for name in (n for n in files if not skipped(n)):
             full = os.path.join(folder, name)
             names.append((top + "/" + os.path.relpath(full, staged).replace(os.sep, "/"), full))
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -111,8 +121,10 @@ def descriptor(manifest, zip_path, tag=None):
 def package(root=ROOT, tag=None):
     """stage -> zip -> autona-plugin.json (bin/ must exist). Returns (staged, zip, descriptor path)."""
     manifest = read_manifest(root)
-    staged = stage(root)
     dist = os.path.join(root, "dist")
+    for old in glob.glob(os.path.join(dist, "*.zip")):  # a release holds one zip
+        os.remove(old)
+    staged = stage(root)
     zip_path = make_zip(staged, manifest, dist)
     descriptor_path = os.path.join(dist, "autona-plugin.json")
     with open(descriptor_path, "w", encoding="utf-8", newline="\n") as file:
