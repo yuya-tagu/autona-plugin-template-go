@@ -1,0 +1,45 @@
+name: release
+
+# Push a tag such as v0.1.0 (it must match "version" in plugin.json):
+# builds the exe, the zip and autona-plugin.json, and attaches them to a release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Tag matches plugin.json
+        shell: python
+        run: |
+          import json, os, sys
+          version = json.load(open("plugin.json", encoding="utf-8-sig"))["version"]
+          tag = os.environ["TAG"]
+          if tag != "v" + version:
+              sys.exit(f"tag {tag} does not match plugin.json version {version}")
+        env:
+          TAG: ${{ github.ref_name }}
+      - name: Build, package and check
+        run: python build.py --check --tag ${{ github.ref_name }}
+      - run: python -m pytest -q
+      - name: Create the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" dist/*.zip dist/autona-plugin.json \
+            --title "${{ github.ref_name }}" --generate-notes
